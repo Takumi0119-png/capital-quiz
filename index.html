@@ -8,6 +8,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>世界の首都クイズ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
 :root{color-scheme:light;--navy:#102b46;--blue:#2864d8;--bg:#f2f6fb;--muted:#65758a;--green:#16834b;--red:#c23d45}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17283b}
@@ -25,6 +27,9 @@ button{font:inherit;font-weight:700;border:0;border-radius:13px;padding:14px 16p
 .feedback{padding:14px;border-radius:13px;margin-top:13px;font-weight:700}.good{background:#e8f7ee;color:#146b3d}.bad{background:#fff0f0;color:#a32c36}
 .hidden{display:none!important}.score{font-size:44px;font-weight:850;color:var(--blue);text-align:center;margin:8px}
 .stats{display:flex;gap:10px}.stat{flex:1;background:#f2f6fb;border-radius:13px;padding:12px;text-align:center}.stat b{display:block;font-size:21px}
+#mapPanel{margin-top:14px;padding:14px;background:#f1f6fc;border-radius:16px}
+#map{height:300px;width:100%;border-radius:12px;overflow:hidden;background:#dce8f1}
+.map-caption{font-size:13px;color:#53657a;margin:0 0 9px;font-weight:700}
 footer{text-align:center;color:#8290a1;font-size:11px;padding:12px 0 28px}
 </style>
 </head>
@@ -49,6 +54,11 @@ footer{text-align:center;color:#8290a1;font-size:11px;padding:12px 0 28px}
 <div id="inputArea"><label for="answer">この国の首都は？</label><input id="answer" autocomplete="off" placeholder="首都を入力"></div>
 <div id="choices" class="hidden" style="display:grid;gap:9px"></div>
 <div id="feedback" class="hidden feedback"></div>
+<div id="mapPanel" class="hidden">
+<p class="map-caption" id="mapCaption">📍 首都の位置</p>
+<div id="map" role="img" aria-label="首都の位置を示す地図"></div>
+<p style="font-size:11px;color:#718096;margin:8px 0 0">地図データ © OpenStreetMap contributors</p>
+</div>
 <button class="primary" id="submit">回答する</button>
 <button class="primary hidden" id="next">次の問題へ →</button>
 </section>
@@ -62,6 +72,8 @@ footer{text-align:center;color:#8290a1;font-size:11px;padding:12px 0 28px}
 </main>
 <script>
 const countries = [["日本", "東京", "アジア"], ["中国", "北京", "アジア"], ["韓国", "ソウル", "アジア"], ["北朝鮮", "平壌", "アジア"], ["モンゴル", "ウランバートル", "アジア"], ["タイ", "バンコク", "アジア"], ["ベトナム", "ハノイ", "アジア"], ["ラオス", "ビエンチャン", "アジア"], ["カンボジア", "プノンペン", "アジア"], ["ミャンマー", "ネピドー", "アジア"], ["マレーシア", "クアラルンプール", "アジア"], ["シンガポール", "シンガポール", "アジア"], ["インドネシア", "ジャカルタ", "アジア"], ["フィリピン", "マニラ", "アジア"], ["インド", "ニューデリー", "アジア"], ["パキスタン", "イスラマバード", "アジア"], ["バングラデシュ", "ダッカ", "アジア"], ["ネパール", "カトマンズ", "アジア"], ["ブータン", "ティンプー", "アジア"], ["サウジアラビア", "リヤド", "アジア"], ["アラブ首長国連邦", "アブダビ", "アジア"], ["トルコ", "アンカラ", "アジア"], ["イラン", "テヘラン", "アジア"], ["イラク", "バグダッド", "アジア"], ["イスラエル", "エルサレム", "アジア"], ["カタール", "ドーハ", "アジア"], ["オーストラリア", "キャンベラ", "オセアニア"], ["ニュージーランド", "ウェリントン", "オセアニア"], ["フィジー", "スバ", "オセアニア"], ["パプアニューギニア", "ポートモレスビー", "オセアニア"], ["アメリカ合衆国", "ワシントンD.C.", "北アメリカ"], ["カナダ", "オタワ", "北アメリカ"], ["メキシコ", "メキシコシティ", "北アメリカ"], ["キューバ", "ハバナ", "北アメリカ"], ["ジャマイカ", "キングストン", "北アメリカ"], ["グアテマラ", "グアテマラシティ", "北アメリカ"], ["ブラジル", "ブラジリア", "南アメリカ"], ["アルゼンチン", "ブエノスアイレス", "南アメリカ"], ["チリ", "サンティアゴ", "南アメリカ"], ["ペルー", "リマ", "南アメリカ"], ["コロンビア", "ボゴタ", "南アメリカ"], ["ベネズエラ", "カラカス", "南アメリカ"], ["ウルグアイ", "モンテビデオ", "南アメリカ"], ["イギリス", "ロンドン", "ヨーロッパ"], ["フランス", "パリ", "ヨーロッパ"], ["ドイツ", "ベルリン", "ヨーロッパ"], ["イタリア", "ローマ", "ヨーロッパ"], ["スペイン", "マドリード", "ヨーロッパ"], ["ポルトガル", "リスボン", "ヨーロッパ"], ["オランダ", "アムステルダム", "ヨーロッパ"], ["ベルギー", "ブリュッセル", "ヨーロッパ"], ["スイス", "ベルン", "ヨーロッパ"], ["オーストリア", "ウィーン", "ヨーロッパ"], ["ポーランド", "ワルシャワ", "ヨーロッパ"], ["チェコ", "プラハ", "ヨーロッパ"], ["ギリシャ", "アテネ", "ヨーロッパ"], ["ノルウェー", "オスロ", "ヨーロッパ"], ["スウェーデン", "ストックホルム", "ヨーロッパ"], ["フィンランド", "ヘルシンキ", "ヨーロッパ"], ["デンマーク", "コペンハーゲン", "ヨーロッパ"], ["アイスランド", "レイキャビク", "ヨーロッパ"], ["ウクライナ", "キーウ", "ヨーロッパ"], ["ロシア", "モスクワ", "ヨーロッパ"], ["エジプト", "カイロ", "アフリカ"], ["南アフリカ", "プレトリア", "アフリカ"], ["ケニア", "ナイロビ", "アフリカ"], ["エチオピア", "アディスアベバ", "アフリカ"], ["ナイジェリア", "アブジャ", "アフリカ"], ["ガーナ", "アクラ", "アフリカ"], ["モロッコ", "ラバト", "アフリカ"], ["アルジェリア", "アルジェ", "アフリカ"], ["チュニジア", "チュニス", "アフリカ"], ["タンザニア", "ドドマ", "アフリカ"], ["ウガンダ", "カンパラ", "アフリカ"], ["セネガル", "ダカール", "アフリカ"]];
+const capitalCoords = {"日本": [35.6762, 139.6503], "中国": [39.9042, 116.4074], "韓国": [37.5665, 126.978], "北朝鮮": [39.0392, 125.7625], "モンゴル": [47.9212, 106.9186], "タイ": [13.7563, 100.5018], "ベトナム": [21.0285, 105.8542], "ラオス": [17.9757, 102.6331], "カンボジア": [11.5564, 104.9282], "ミャンマー": [19.7633, 96.0785], "マレーシア": [3.139, 101.6869], "シンガポール": [1.3521, 103.8198], "インドネシア": [-6.2088, 106.8456], "フィリピン": [14.5995, 120.9842], "インド": [28.6139, 77.209], "パキスタン": [33.6844, 73.0479], "バングラデシュ": [23.8103, 90.4125], "ネパール": [27.7172, 85.324], "ブータン": [27.4728, 89.639], "サウジアラビア": [24.7136, 46.6753], "アラブ首長国連邦": [24.4539, 54.3773], "トルコ": [39.9334, 32.8597], "イラン": [35.6892, 51.389], "イラク": [33.3152, 44.3661], "イスラエル": [31.7683, 35.2137], "カタール": [25.2854, 51.531], "オーストラリア": [-35.2809, 149.13], "ニュージーランド": [-41.2866, 174.7756], "フィジー": [-18.1416, 178.4419], "パプアニューギニア": [-9.4438, 147.1803], "アメリカ合衆国": [38.9072, -77.0369], "カナダ": [45.4215, -75.6972], "メキシコ": [19.4326, -99.1332], "キューバ": [23.1136, -82.3666], "ジャマイカ": [17.9712, -76.7936], "グアテマラ": [14.6349, -90.5069], "ブラジル": [-15.7939, -47.8828], "アルゼンチン": [-34.6037, -58.3816], "チリ": [-33.4489, -70.6693], "ペルー": [-12.0464, -77.0428], "コロンビア": [4.711, -74.0721], "ベネズエラ": [10.4806, -66.9036], "ウルグアイ": [-34.9011, -56.1645], "イギリス": [51.5072, -0.1276], "フランス": [48.8566, 2.3522], "ドイツ": [52.52, 13.405], "イタリア": [41.9028, 12.4964], "スペイン": [40.4168, -3.7038], "ポルトガル": [38.7223, -9.1393], "オランダ": [52.3676, 4.9041], "ベルギー": [50.8503, 4.3517], "スイス": [46.948, 7.4474], "オーストリア": [48.2082, 16.3738], "ポーランド": [52.2297, 21.0122], "チェコ": [50.0755, 14.4378], "ギリシャ": [37.9838, 23.7275], "ノルウェー": [59.9139, 10.7522], "スウェーデン": [59.3293, 18.0686], "フィンランド": [60.1699, 24.9384], "デンマーク": [55.6761, 12.5683], "アイスランド": [64.1466, -21.9426], "ウクライナ": [50.4501, 30.5234], "ロシア": [55.7558, 37.6173], "エジプト": [30.0444, 31.2357], "南アフリカ": [-25.7479, 28.2293], "ケニア": [-1.2921, 36.8219], "エチオピア": [8.9806, 38.7578], "ナイジェリア": [9.0765, 7.3986], "ガーナ": [5.6037, -0.187], "モロッコ": [34.0209, -6.8416], "アルジェリア": [36.7538, 3.0588], "チュニジア": [36.8065, 10.1815], "タンザニア": [-6.163, 35.7516], "ウガンダ": [0.3476, 32.5825], "セネガル": [14.7167, -17.4677]};
+let mapInstance=null, capitalMarker=null;
 let deck=[],pos=0,score=0,answered=false,wrong=[];
 const $=id=>document.getElementById(id);
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -72,16 +84,34 @@ function start(){
 }
 function show(){
  answered=false;let q=deck[pos];$('country').textContent=q[0];$('progressText').textContent=`第 ${pos+1} 問 / ${deck.length} 問`;$('scoreText').textContent=`正解 ${score}`;$('bar').style.width=(pos/deck.length*100)+'%';
- $('feedback').className='hidden feedback';$('feedback').textContent='';$('submit').classList.remove('hidden');$('next').classList.add('hidden');
+ $('feedback').className='hidden feedback';$('feedback').textContent='';$('mapPanel').classList.add('hidden');$('submit').classList.remove('hidden');$('next').classList.add('hidden');
  $('answer').value='';let choice=$('mode').value==='choice';$('inputArea').classList.toggle('hidden',choice);$('choices').classList.toggle('hidden',!choice);
  if(choice){$('choices').innerHTML='';let opts=shuffle([q[1],...shuffle(countries.filter(x=>x[1]!==q[1]).map(x=>x[1])).slice(0,3)]);opts.forEach(v=>{let b=document.createElement('button');b.className='secondary';b.textContent=v;b.onclick=()=>check(v);$('choices').appendChild(b)})}
  else $('answer').focus();
 }
+
+function showCapitalMap(country, capital){
+ const point=capitalCoords[country];
+ $('mapPanel').classList.remove('hidden');
+ $('mapCaption').textContent=`📍 ${country}の首都「${capital}」の位置`;
+ if(!point){$('map').innerHTML='この都市の地図データは準備中です。';return;}
+ if(typeof L==='undefined'){$('map').innerHTML='地図を読み込めませんでした。インターネット接続を確認してください。';return;}
+ if(!mapInstance){
+   mapInstance=L.map('map',{scrollWheelZoom:false}).setView(point,10);
+   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+     maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+   }).addTo(mapInstance);
+ }else{mapInstance.setView(point,10);}
+ if(capitalMarker)capitalMarker.remove();
+ capitalMarker=L.marker(point).addTo(mapInstance).bindPopup(`<b>${capital}</b><br>${country}`).openPopup();
+ setTimeout(()=>mapInstance.invalidateSize(),120);
+}
+
 function check(v){
  if(answered)return;answered=true;let q=deck[pos],ok=v.trim().replace(/\s/g,'').toLowerCase()===q[1].replace(/\s/g,'').toLowerCase();
  if(ok)score++;else wrong.push(`${q[0]}：${q[1]}`);
  $('feedback').className='feedback '+(ok?'good':'bad');$('feedback').textContent=ok?'正解！ 🎉':`不正解。正解は「${q[1]}」です。`;
- $('scoreText').textContent=`正解 ${score}`;$('submit').classList.add('hidden');$('next').classList.remove('hidden');
+ $('scoreText').textContent=`正解 ${score}`;showCapitalMap(q[0],q[1]);$('submit').classList.add('hidden');$('next').classList.remove('hidden');
  [...$('choices').children].forEach(b=>b.disabled=true);
 }
 $('start').onclick=start;$('submit').onclick=()=>{if($('answer').value.trim())check($('answer').value)};
